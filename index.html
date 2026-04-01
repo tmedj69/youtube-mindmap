@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>YouTube MindMap</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500&display=swap');
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0e0e10; --bg2: #161618; --bg3: #1e1e21;
+    --border: rgba(255,255,255,0.08); --border2: rgba(255,255,255,0.14);
+    --text: #f0eeea; --muted: #888680; --accent: #c8f135;
+  }
+  body { background: var(--bg); color: var(--text); font-family: 'DM Sans', sans-serif; min-height: 100vh; display: flex; flex-direction: column; }
+
+  header { padding: 1.25rem 2rem; border-bottom: 0.5px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+  .logo-wrap { display: flex; align-items: baseline; gap: 0.75rem; }
+  .logo { font-family: 'DM Serif Display', serif; font-size: 1.3rem; color: var(--accent); }
+  .logo-sub { font-size: 0.7rem; color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase; }
+  .badge-lang { font-size: 0.7rem; font-family: 'DM Mono', monospace; color: var(--muted); border: 0.5px solid var(--border2); border-radius: 4px; padding: 2px 8px; display: none; }
+
+  .input-zone { padding: 1.25rem 2rem; border-bottom: 0.5px solid var(--border); display: flex; flex-direction: column; gap: 0.6rem; }
+  .input-row { display: flex; gap: 10px; }
+  input[type="text"], input[type="password"] {
+    background: var(--bg2); border: 0.5px solid var(--border2); border-radius: 8px;
+    color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 0.875rem;
+    padding: 0 1rem; height: 42px; outline: none; transition: border-color 0.2s; flex: 1;
+  }
+  input[type="password"] { font-family: 'DM Mono', monospace; font-size: 0.78rem; flex: 0 0 240px; }
+  input:focus { border-color: var(--accent); }
+  .btn-go {
+    background: var(--accent); color: #0e0e10; border: none; border-radius: 8px;
+    font-family: 'DM Sans', sans-serif; font-size: 0.875rem; font-weight: 500;
+    padding: 0 1.25rem; height: 42px; cursor: pointer; white-space: nowrap;
+    transition: opacity 0.15s, transform 0.1s; flex-shrink: 0;
+  }
+  .btn-go:hover { opacity: 0.85; } .btn-go:active { transform: scale(0.97); } .btn-go:disabled { opacity: 0.35; cursor: not-allowed; }
+  .hint { font-size: 0.71rem; color: var(--muted); display: flex; gap: 6px; align-items: flex-start; line-height: 1.55; }
+  .hint-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); flex-shrink: 0; margin-top: 4px; }
+
+  #status { padding: 0.6rem 2rem; font-size: 0.76rem; font-family: 'DM Mono', monospace; color: var(--muted); min-height: 2rem; display: flex; align-items: center; gap: 8px; border-bottom: 0.5px solid var(--border); }
+  .spinner { width: 11px; height: 11px; border: 1.5px solid var(--border2); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.7s linear infinite; flex-shrink: 0; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .err { color: #ff6b6b; }
+
+  #empty-state { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.875rem; color: var(--muted); padding: 3rem; }
+  .empty-icon { width: 42px; height: 42px; border: 0.5px solid var(--border2); border-radius: 10px; display: flex; align-items: center; justify-content: center; }
+  .empty-icon svg { width: 20px; height: 20px; opacity: 0.4; }
+  .empty-text { font-size: 0.82rem; text-align: center; line-height: 1.65; max-width: 340px; }
+  .empty-text code { font-family: 'DM Mono', monospace; font-size: 0.75rem; color: var(--accent); background: var(--bg2); padding: 1px 6px; border-radius: 4px; }
+
+  #map-container { flex: 1; overflow: auto; padding: 2rem; position: relative; display: none; }
+  #map-svg { display: block; margin: 0 auto; }
+  .node-branch, .node-leaf { cursor: pointer; }
+  .link-line { fill: none; stroke-width: 1.5; opacity: 0.28; }
+  .leaf-line { fill: none; stroke-width: 1; opacity: 0.18; }
+
+  #detail-panel {
+    display: none; position: absolute; top: 1.25rem; right: 1.25rem; width: 268px;
+    background: var(--bg2); border: 0.5px solid var(--border2); border-radius: 12px; padding: 1.1rem; z-index: 10;
+  }
+  .dp-label { font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); margin-bottom: 0.4rem; }
+  .dp-title { font-family: 'DM Serif Display', serif; font-size: 1rem; margin-bottom: 0.55rem; line-height: 1.3; }
+  .dp-body { font-size: 0.77rem; color: var(--muted); line-height: 1.65; }
+  .dp-close { position: absolute; top: 0.6rem; right: 0.6rem; background: none; border: none; color: var(--muted); cursor: pointer; font-size: 1rem; padding: 4px; line-height: 1; }
+  .dp-close:hover { color: var(--text); }
+
+  .export-bar { padding: 0.75rem 2rem; border-top: 0.5px solid var(--border); display: none; gap: 8px; align-items: center; }
+  .btn-exp { background: var(--bg2); border: 0.5px solid var(--border2); border-radius: 6px; color: var(--muted); font-family: 'DM Sans', sans-serif; font-size: 0.76rem; padding: 0.4rem 0.85rem; cursor: pointer; transition: border-color 0.2s, color 0.2s; }
+  .btn-exp:hover { border-color: var(--accent); color: var(--accent); }
+  .export-title { font-size: 0.72rem; color: var(--muted); margin-left: auto; font-family: 'DM Mono', monospace; opacity: 0.6; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo-wrap">
+    <span class="logo">MindMap</span>
+    <span class="logo-sub">YouTube → Insights</span>
+  </div>
+  <span class="badge-lang" id="badge-lang"></span>
+</header>
+
+<div class="input-zone">
+  <div class="input-row">
+    <input type="text" id="url-input" placeholder="https://www.youtube.com/watch?v=..." />
+    <input type="password" id="key-input" placeholder="sk-... (clé OpenAI)" />
+    <button class="btn-go" id="go-btn" onclick="analyze()">Analyser</button>
+  </div>
+  <div class="hint">
+    <span class="hint-dot"></span>
+    <span>Fonctionne avec vidéos FR et EN (traduction automatique en FR). Lance d'abord <code>python server.py</code> dans le dossier. Ta clé ne transit que vers api.openai.com.</span>
+  </div>
+</div>
+
+<div id="status"></div>
+
+<div id="empty-state">
+  <div class="empty-icon">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+      <path d="M12 2a10 10 0 1 0 0 20A10 10 0 0 0 12 2zm0 6v4m0 4h.01"/>
+    </svg>
+  </div>
+  <p class="empty-text">Lance <code>python server.py</code> puis colle une URL YouTube et ta clé OpenAI. Fonctionne avec sous-titres FR et EN.</p>
+</div>
+
+<div id="map-container">
+  <svg id="map-svg"></svg>
+  <div id="detail-panel">
+    <button class="dp-close" onclick="closeDetail()">×</button>
+    <div class="dp-label">Insight</div>
+    <div class="dp-title" id="dp-title"></div>
+    <div class="dp-body" id="dp-body"></div>
+  </div>
+</div>
+
+<div class="export-bar" id="export-bar">
+  <button class="btn-exp" onclick="exportSVG()">Exporter SVG</button>
+  <button class="btn-exp" onclick="exportJSON()">Exporter JSON</button>
+  <span class="export-title" id="export-title"></span>
+</div>
+
+<script>
+let lastData = null;
+const COLORS = ['#c8f135','#4dd9ac','#a78bfa','#f5a623','#ff7eb3','#60a5fa'];
+
+function setStatus(msg, spinning, isErr) {
+  const el = document.getElementById('status');
+  el.innerHTML = spinning
+    ? `<div class="spinner"></div><span>${msg}</span>`
+    : `<span class="${isErr ? 'err' : ''}">${msg}</span>`;
+}
+
+async function analyze() {
+  const url = document.getElementById('url-input').value.trim();
+  const key = document.getElementById('key-input').value.trim();
+  if (!url) { setStatus('Colle une URL YouTube.', false, true); return; }
+  if (!key || !key.startsWith('sk-')) { setStatus('Clé OpenAI invalide (doit commencer par sk-).', false, true); return; }
+
+  document.getElementById('go-btn').disabled = true;
+  document.getElementById('empty-state').style.display = 'none';
+  document.getElementById('map-container').style.display = 'none';
+  document.getElementById('export-bar').style.display = 'none';
+  document.getElementById('badge-lang').style.display = 'none';
+
+  setStatus('Récupération de la transcription…', true);
+
+  try {
+    const res = await fetch('http://localhost:5000/api/analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url, apiKey: key })
+    });
+
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.error || `Erreur serveur ${res.status}`);
+    }
+
+    const data = await res.json();
+    lastData = data;
+
+    const langSource = data.lang_source || '';
+    const langBadge = document.getElementById('badge-lang');
+    if (langSource && langSource !== 'fr') {
+      langBadge.textContent = `source : ${langSource.toUpperCase()} → FR`;
+      langBadge.style.display = 'inline';
+    }
+
+    document.getElementById('export-title').textContent = data.title || '';
+    setStatus(`Carte générée · ${data.branches.length} thèmes · cliquer sur un nœud pour les détails`, false);
+    document.getElementById('map-container').style.display = 'block';
+    document.getElementById('export-bar').style.display = 'flex';
+    renderMindMap(data);
+
+  } catch(e) {
+    const msg = e.message.includes('Failed to fetch')
+      ? 'Impossible de joindre le serveur. Lance bien <code>python server.py</code> d\'abord.'
+      : e.message;
+    setStatus(msg, false, true);
+    document.getElementById('empty-state').style.display = 'flex';
+  } finally {
+    document.getElementById('go-btn').disabled = false;
+  }
+}
+
+function wrapText(text, maxChars) {
+  if (text.length <= maxChars) return [text];
+  const words = text.split(' ');
+  const lines = []; let cur = '';
+  for (const w of words) {
+    if ((cur + ' ' + w).trim().length > maxChars && cur) { lines.push(cur.trim()); cur = w; }
+    else cur = (cur + ' ' + w).trim();
+  }
+  if (cur) lines.push(cur.trim());
+  return lines;
+}
+
+function makeSvgText(svg_ns, x, y, lines, size, color, anchor, lineH, bold) {
+  const g = document.createElementNS(svg_ns, 'g');
+  const totalH = (lines.length - 1) * lineH;
+  lines.forEach((line, i) => {
+    const t = document.createElementNS(svg_ns, 'text');
+    t.setAttribute('x', x);
+    t.setAttribute('y', y - totalH / 2 + i * lineH);
+    t.setAttribute('text-anchor', anchor);
+    t.setAttribute('dominant-baseline', 'central');
+    t.setAttribute('font-family', "'DM Sans', sans-serif");
+    t.setAttribute('font-size', size);
+    t.setAttribute('fill', color);
+    if (bold) t.setAttribute('font-weight', '500');
+    t.textContent = line;
+    g.appendChild(t);
+  });
+  return g;
+}
+
+function addCurve(svg, x1, y1, x2, y2, color, cls) {
+  const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+  const dx = (y2 - y1) * 0.18, dy = (x2 - x1) * 0.18;
+  p.setAttribute('d', `M${x1},${y1} Q${mx + dx},${my - dy} ${x2},${y2}`);
+  p.setAttribute('class', cls);
+  p.setAttribute('stroke', color);
+  svg.appendChild(p);
+}
+
+function renderMindMap(data) {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.getElementById('map-svg');
+  svg.innerHTML = '';
+  const branches = data.branches;
+  const CX = 500, CY = 350, W = 1000, H = 700;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.setAttribute('width', '100%');
+  svg.style.maxWidth = '1000px';
+
+  const branchCount = branches.length;
+  const BRANCH_R = 215, LEAF_R = 135;
+
+  // Centre
+  const cg = document.createElementNS(NS, 'g');
+  const cc = document.createElementNS(NS, 'circle');
+  cc.setAttribute('cx', CX); cc.setAttribute('cy', CY); cc.setAttribute('r', 70);
+  cc.setAttribute('fill', '#1e1e21'); cc.setAttribute('stroke', 'rgba(255,255,255,0.13)'); cc.setAttribute('stroke-width', '1');
+  cg.appendChild(cc);
+  const titleLines = wrapText(data.title || 'Insights', 14);
+  cg.appendChild(makeSvgText(NS, CX, CY, titleLines, '12.5', '#f0eeea', 'middle', 17, true));
+  svg.appendChild(cg);
+
+  branches.forEach((branch, bi) => {
+    const angle = (bi / branchCount) * 2 * Math.PI - Math.PI / 2;
+    const bx = CX + BRANCH_R * Math.cos(angle);
+    const by = CY + BRANCH_R * Math.sin(angle);
+    const color = COLORS[bi % COLORS.length];
+
+    // Ligne centre → branche
+    addCurve(svg, CX + Math.cos(angle) * 70, CY + Math.sin(angle) * 70, bx, by, color, 'link-line');
+
+    // Nœud branche
+    const blines = wrapText(branch.label, 13);
+    const bw = Math.max(92, blines.reduce((m, l) => Math.max(m, l.length), 0) * 7.2 + 26);
+    const bh = 32 + (blines.length - 1) * 16;
+    const bg = document.createElementNS(NS, 'g');
+    bg.setAttribute('class', 'node-branch');
+    const br = document.createElementNS(NS, 'rect');
+    br.setAttribute('x', bx - bw/2); br.setAttribute('y', by - bh/2);
+    br.setAttribute('width', bw); br.setAttribute('height', bh); br.setAttribute('rx', '8');
+    br.setAttribute('fill', color + '20'); br.setAttribute('stroke', color); br.setAttribute('stroke-width', '1');
+    bg.appendChild(br);
+    bg.appendChild(makeSvgText(NS, bx, by, blines, '12', color, 'middle', 16, true));
+    svg.appendChild(bg);
+
+    // Feuilles
+    const leaves = branch.leaves || [];
+    const spread = Math.PI * 0.6;
+    const leafStart = angle - spread / 2;
+    leaves.forEach((leaf, li) => {
+      const leafAngle = leaves.length === 1 ? angle : leafStart + (spread / (leaves.length - 1)) * li;
+      const lx = bx + LEAF_R * Math.cos(leafAngle);
+      const ly = by + LEAF_R * Math.sin(leafAngle);
+
+      // Ligne branche → feuille (part du bord du rect)
+      const edgeX = bx + Math.cos(leafAngle) * (bw / 2 + 2);
+      const edgeY = by + Math.sin(leafAngle) * (bh / 2 + 2);
+      addCurve(svg, edgeX, edgeY, lx, ly, color, 'leaf-line');
+
+      const llines = wrapText(leaf.label, 17);
+      const lw = Math.max(78, llines.reduce((m, l) => Math.max(m, l.length), 0) * 6.2 + 20);
+      const lh = 26 + (llines.length - 1) * 14;
+
+      const lg2 = document.createElementNS(NS, 'g');
+      lg2.setAttribute('class', 'node-leaf');
+      const lr = document.createElementNS(NS, 'rect');
+      lr.setAttribute('x', lx - lw/2); lr.setAttribute('y', ly - lh/2);
+      lr.setAttribute('width', lw); lr.setAttribute('height', lh); lr.setAttribute('rx', '6');
+      lr.setAttribute('fill', '#1a1a1d'); lr.setAttribute('stroke', color + '55'); lr.setAttribute('stroke-width', '0.5');
+      lg2.appendChild(lr);
+      lg2.appendChild(makeSvgText(NS, lx, ly, llines, '10', '#c0beb8', 'middle', 13, false));
+      lg2.addEventListener('click', () => showDetail(leaf.label, leaf.detail, color));
+      svg.appendChild(lg2);
+    });
+  });
+}
+
+function showDetail(title, body, color) {
+  document.getElementById('dp-title').textContent = title;
+  document.getElementById('dp-title').style.color = color || 'var(--text)';
+  document.getElementById('dp-body').textContent = body;
+  document.getElementById('detail-panel').style.display = 'block';
+}
+function closeDetail() { document.getElementById('detail-panel').style.display = 'none'; }
+
+function exportSVG() {
+  const blob = new Blob([document.getElementById('map-svg').outerHTML], { type: 'image/svg+xml' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = 'mindmap.svg'; a.click();
+}
+function exportJSON() {
+  if (!lastData) return;
+  const blob = new Blob([JSON.stringify(lastData, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = 'mindmap.json'; a.click();
+}
+
+document.getElementById('url-input').addEventListener('keydown', e => { if (e.key === 'Enter') analyze(); });
+</script>
+</body>
+</html>
